@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme';
 import { useI18n } from '../../i18n';
 import { useAppState } from '../../state/AppState';
-import { accounts, recipients } from '../../data/mock';
+import * as ipasApi from '../../services/api/ipas';
 import { AccountPicker, BottomSheet, Button, Card, Header, LogoBadge, Screen, TextField } from '../../components';
 
 const SUFFIX = '@swiftflow';
@@ -14,7 +14,7 @@ const HANDLE_RE = /^[a-z0-9][a-z0-9._-]{2,19}$/;
 export default function ManageIPAScreen() {
   const { colors } = useTheme();
   const { t, loc } = useI18n();
-  const { ipas, setDefaultIPA, removeIPA } = useAppState();
+  const { ipas, setDefaultIPA, removeIPA, linkedAccounts } = useAppState();
   const [createOpen, setCreateOpen] = useState(false);
   const [actionsFor, setActionsFor] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
@@ -32,7 +32,8 @@ export default function ManageIPAScreen() {
       </View>
 
       {ipas.map((ipa) => {
-        const account = accounts.find((a) => a.id === ipa.accountId);
+        const account = linkedAccounts.find((a) => a.id === ipa.accountId);
+        if (!account) return null;
         return (
           <Card key={ipa.id} className={`mb-3.5 ${ipa.isDefault ? 'border-[1.5px] border-primary' : ''}`}>
             <View className="flex-row items-center gap-3">
@@ -128,9 +129,9 @@ function SheetRow({ icon, label, onPress, danger }) {
 function CreateIPASheet({ visible, onClose }) {
   const { colors } = useTheme();
   const { t } = useI18n();
-  const { ipas, addIPA } = useAppState();
+  const { ipas, addIPA, linkedAccounts } = useAppState();
   const [handle, setHandle] = useState('');
-  const [accountId, setAccountId] = useState(accounts[0].id);
+  const [accountId, setAccountId] = useState(linkedAccounts[0]?.id);
   const [check, setCheck] = useState('idle');
 
   useEffect(() => {
@@ -149,10 +150,18 @@ function CreateIPASheet({ visible, onClose }) {
       return undefined;
     }
     setCheck('checking');
-    const timer = setTimeout(() => {
+    const timer = setTimeout(async () => {
       const address = clean + SUFFIX;
-      const taken = ipas.some((i) => i.address === address) || recipients.some((r) => r.ipa === address);
-      setCheck(taken ? 'taken' : 'available');
+      if (ipas.some((i) => i.address === address)) {
+        setCheck('taken');
+        return;
+      }
+      try {
+        const res = await ipasApi.checkHandle(clean);
+        setCheck(res.available ? 'available' : 'taken');
+      } catch {
+        setCheck('available');
+      }
     }, 600);
     return () => clearTimeout(timer);
   }, [clean, valid, ipas]);
