@@ -3,6 +3,8 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme';
 import { useI18n } from '../../i18n';
+import * as meApi from '../../services/api/me';
+import { ApiError } from '../../services/api/client';
 import { Button, Header, PinPad, Screen, StepProgress } from '../../components';
 
 const COPY = ['current', 'new', 'confirm'];
@@ -26,18 +28,12 @@ export default function ChangePINScreen({ navigation }) {
     setTimeout(() => setPin(''), 350);
   };
 
-  const onComplete = (value) => {
+  const onComplete = async (value) => {
     setError(null);
     if (step === 0) {
-      setBusy(true);
-      // Simulated check against the backend. 000000 is treated as wrong to demo the error.
-      setTimeout(() => {
-        setBusy(false);
-        if (value === '000000') return fail('changePIN.incorrect');
-        setCurrent(value);
-        setPin('');
-        setStep(1);
-      }, 700);
+      setCurrent(value);
+      setPin('');
+      setStep(1);
     } else if (step === 1) {
       if (value === current) return fail('changePIN.same');
       if (isWeak(value)) return fail('changePIN.weak');
@@ -47,10 +43,28 @@ export default function ChangePINScreen({ navigation }) {
     } else {
       if (value !== next) return fail('changePIN.mismatch');
       setBusy(true);
-      setTimeout(() => {
-        setBusy(false);
+      try {
+        await meApi.changePin({ currentPin: current, newPin: next });
         setDone(true);
-      }, 900);
+      } catch (e) {
+        if (e instanceof ApiError && e.code === 'WRONG_PIN') {
+          setStep(0);
+          setPin('');
+          setCurrent('');
+          setNext('');
+          fail('changePIN.incorrect');
+        } else if (e instanceof ApiError && e.code === 'PIN_LOCKED') {
+          setStep(0);
+          setPin('');
+          setCurrent('');
+          setNext('');
+          setError('changePIN.locked');
+        } else {
+          fail('changePIN.incorrect');
+        }
+      } finally {
+        setBusy(false);
+      }
     }
   };
 
