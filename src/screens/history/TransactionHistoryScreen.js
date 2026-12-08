@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme';
 import { useI18n } from '../../i18n';
-import { transactions } from '../../data/mock';
 import { formatMoney } from '../../utils/format';
-import { Card, Header, Screen, StatusPill } from '../../components';
+import * as transactionsApi from '../../services/api/transactions';
+import { Button, Card, Header, Screen, StatusPill } from '../../components';
 
 // Filters & groups
 const FILTERS = ['all', 'sent', 'received', 'bill'];
@@ -41,12 +41,40 @@ function TransactionRow({ item, onPress, loc, colors, t }) {
 }
 
 // Screen
-export default function TransactionHistoryScreen({ navigation }) {
+export default function TransactionHistoryScreen({ navigation, route }) {
   const { colors } = useTheme();
   const { t, loc } = useI18n();
-  const [filter, setFilter] = useState('all');
+  // Optional starting filter, e.g. { filter: 'bill' }
+  const initialFilter = FILTERS.includes(route?.params?.filter) ? route.params.filter : 'all';
+  const [filter, setFilter] = useState(initialFilter);
+  useEffect(() => { setFilter(initialFilter); }, [initialFilter]);
+  const [transactions, setTransactions] = useState(null);
+  const [txLoading, setTxLoading] = useState(true);
+  const [txError, setTxError] = useState(false);
 
-  const shown = transactions.filter((tx) => filter === 'all' || tx.type === filter);
+  const loadTx = useCallback(async (type) => {
+    setTxLoading(true);
+    setTxError(false);
+    try {
+      const res = await transactionsApi.getTransactions({ limit: 50, type: type === 'all' ? undefined : type });
+      const list = (res.data || res || []).map((tx) => ({
+        ...tx,
+        title: tx.title || '', titleAr: tx.title_ar || tx.titleAr || tx.title || '',
+        subtitle: tx.subtitle || '', subtitleAr: tx.subtitle_ar || tx.subtitleAr || '',
+        amount: parseFloat(tx.amount) || 0,
+        group: tx.group || 'Earlier',
+      }));
+      setTransactions(list);
+    } catch {
+      setTxError(true);
+    } finally {
+      setTxLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { loadTx(filter); }, [filter, loadTx]);
+
+  const shown = (transactions || []).filter((tx) => filter === 'all' || tx.type === filter);
 
   return (
     <Screen
@@ -69,11 +97,18 @@ export default function TransactionHistoryScreen({ navigation }) {
         ))}
       </View>
 
-      {shown.length === 0 && (
+      {txLoading ? (
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
+      ) : txError ? (
+        <View className="items-center mt-10">
+          <Text className="text-sm text-muted mb-3">{t('common.loadError')}</Text>
+          <Button title={t('common.tryAgain')} variant="secondary" onPress={() => loadTx(filter)} />
+        </View>
+      ) : shown.length === 0 ? (
         <Text className="mt-10 text-center text-sm text-muted">{t('history.empty')}</Text>
-      )}
+      ) : null}
 
-      {GROUPS.map((group) => {
+      {!txLoading && !txError ? GROUPS.map((group) => {
         const items = shown.filter((tx) => tx.group === group);
         if (items.length === 0) return null;
         return (
@@ -93,7 +128,7 @@ export default function TransactionHistoryScreen({ navigation }) {
             </Card>
           </View>
         );
-      })}
+      }) : null}
     </Screen>
   );
 }

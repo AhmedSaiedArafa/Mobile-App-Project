@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useTheme } from '../../theme';
 import { useI18n } from '../../i18n';
-import { accounts } from '../../data/mock';
+import { useAppState } from '../../state/AppState';
 import { formatMoney, transferFee } from '../../utils/format';
 import { Avatar, Button, Card, Header, Screen, AmountInput } from '../../components';
 
@@ -11,14 +11,15 @@ const DAILY_LIMIT = 70000;
 export default function EnterTransferAmountScreen({ navigation, route }) {
   const { colors } = useTheme();
   const { t, loc, money } = useI18n();
+  const { linkedAccounts } = useAppState();
   const { recipient } = route.params;
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
 
-  const account = accounts[0];
+  const account = linkedAccounts[0];
   const value = Number(amount) || 0;
   const fee = transferFee(value);
-  const exceedsBalance = value + fee > account.balance;
+  const exceedsBalance = account ? value + fee > account.balance : true;
   const exceedsLimit = value > DAILY_LIMIT;
   const canContinue = value > 0 && !exceedsBalance && !exceedsLimit;
 
@@ -58,9 +59,11 @@ export default function EnterTransferAmountScreen({ navigation, route }) {
         quick={[500, 1000, 2000, 5000]}
       />
 
-      <Text className="text-[13px] mt-2 text-muted">
-        {t('balance.total')}: {money(account.balance)}
-      </Text>
+      {account ? (
+        <Text className="text-[13px] mt-2 text-muted">
+          {t('balance.total')}: {money(account.balance)}
+        </Text>
+      ) : null}
     </Screen>
   );
 }
