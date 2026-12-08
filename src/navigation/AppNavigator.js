@@ -16,6 +16,7 @@ import PlaceholderScreen from '../screens/home/PlaceholderScreen';
 
 import PaymentsScreen from '../screens/payments/PaymentsScreen';
 import BillCategoriesScreen from '../screens/payments/BillCategoriesScreen';
+import ManageBillersScreen from '../screens/payments/ManageBillersScreen';
 import SelectServiceProviderScreen from '../screens/payments/SelectServiceProviderScreen';
 import EnterPaymentDetailsScreen from '../screens/payments/EnterPaymentDetailsScreen';
 import ReviewPaymentScreen from '../screens/payments/ReviewPaymentScreen';
@@ -24,6 +25,7 @@ import PaymentResultScreen from '../screens/payments/PaymentResultScreen';
 import TransferScreen from '../screens/transfer/TransferScreen';
 import SelectRecipientScreen from '../screens/transfer/SelectRecipientScreen';
 import TransferByIPAScreen from '../screens/transfer/TransferByIPAScreen';
+import TransferBetweenAccountsScreen from '../screens/transfer/TransferBetweenAccountsScreen';
 import TransferByMobileScreen from '../screens/transfer/TransferByMobileScreen';
 import TransferByBankAccountScreen from '../screens/transfer/TransferByBankAccountScreen';
 import EnterTransferAmountScreen from '../screens/transfer/EnterTransferAmountScreen';
@@ -99,6 +101,7 @@ export default function AppNavigator() {
 
         {/* 1 - Payments & Bills */}
         <Stack.Screen name="BillCategories" component={BillCategoriesScreen} />
+        <Stack.Screen name="ManageBillers" component={ManageBillersScreen} />
         <Stack.Screen name="SelectServiceProvider" component={SelectServiceProviderScreen} />
         <Stack.Screen name="EnterPaymentDetails" component={EnterPaymentDetailsScreen} />
         <Stack.Screen name="ReviewPayment" component={ReviewPaymentScreen} />
@@ -108,6 +111,7 @@ export default function AppNavigator() {
         <Stack.Screen name="Transfer" component={TransferScreen} />
         <Stack.Screen name="SelectRecipient" component={SelectRecipientScreen} />
         <Stack.Screen name="TransferByIPA" component={TransferByIPAScreen} />
+        <Stack.Screen name="TransferBetweenAccounts" component={TransferBetweenAccountsScreen} />
         <Stack.Screen name="TransferByMobile" component={TransferByMobileScreen} />
         <Stack.Screen name="TransferByBankAccount" component={TransferByBankAccountScreen} />
         <Stack.Screen name="EnterTransferAmount" component={EnterTransferAmountScreen} />

@@ -1,25 +1,76 @@
-import React from 'react';
-import { Pressable, Share, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, Share, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme';
 import { useI18n } from '../../i18n';
-import { transactions } from '../../data/mock';
 import { formatMoney } from '../../utils/format';
+import * as transactionsApi from '../../services/api/transactions';
 import { Button, Card, DetailRow, Divider, Header, Screen, StatusPill } from '../../components';
+import { openReceipt, receiptErrorKey } from '../../services/receipts';
 
-// Screen
 export default function TransactionDetailsScreen({ route }) {
   const { colors } = useTheme();
   const { t, loc, money } = useI18n();
   const { id } = route.params;
-  const item = transactions.find((tx) => tx.id === id);
+  const [item, setItem] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [openingReceipt, setOpeningReceipt] = useState(false);
 
-  if (!item) {
+  // Open the receipt PDF (saves it first if needed)
+  const onReceipt = async () => {
+    setOpeningReceipt(true);
+    try {
+      await openReceipt(id);
+    } catch (e) {
+      Alert.alert(t('receipt.view'), t(receiptErrorKey(e)));
+    } finally {
+      setOpeningReceipt(false);
+    }
+  };
+
+  const load = useCallback(async () => {
+    if (!id) { setLoading(false); return; }
+    setLoading(true);
+    setError(false);
+    try {
+      const data = await transactionsApi.getTransaction(id);
+      if (data) setItem({
+        ...data,
+        title: data.title || '', titleAr: data.title_ar || data.titleAr || '',
+        subtitle: data.subtitle || '', subtitleAr: data.subtitle_ar || data.subtitleAr || '',
+        amount: parseFloat(data.amount) || 0,
+        reference: data.reference || '', date: data.date || data.created_at || '',
+        dateAr: data.date_ar || data.dateAr || '', from: data.from_label || data.from || '',
+        to: data.to_label || data.to || '', method: data.method || '', methodAr: data.method_ar || data.methodAr || '',
+        fee: parseFloat(data.fee) || 0, type: data.type || 'sent',
+      });
+    } catch {
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => { load(); }, [load]);
+
+  if (loading) {
     return (
       <Screen header={<Header title={t('history.detailsTitle')} />}>
-        <Text className="mt-10 text-center text-base text-muted">
-          {id ? t('history.notFound') : t('history.missingId')}
-        </Text>
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
+      </Screen>
+    );
+  }
+
+  if (error || !item) {
+    return (
+      <Screen header={<Header title={t('history.detailsTitle')} />}>
+        <View className="items-center mt-10">
+          <Text className="text-base text-muted mb-3">
+            {error ? t('common.loadError') : id ? t('history.notFound') : t('history.missingId')}
+          </Text>
+          {error ? <Button title={t('common.tryAgain')} variant="secondary" onPress={load} /> : null}
+        </View>
       </Screen>
     );
   }
@@ -39,6 +90,13 @@ export default function TransactionDetailsScreen({ route }) {
       header={<Header title={t('history.detailsTitle')} />}
       footer={
         <View className="gap-3">
+          <Button
+            title={t('receipt.view')}
+            icon="document-text-outline"
+            variant="secondary"
+            onPress={onReceipt}
+            loading={openingReceipt}
+          />
           <Button title={t('history.shareReceipt')} icon="share-social-outline" onPress={share} />
         </View>
       }

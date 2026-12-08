@@ -4,13 +4,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme';
 import { useI18n } from '../../i18n';
 import { useAppState } from '../../state/AppState';
-import { accounts, user } from '../../data/mock';
 import { BottomSheet, Button, Header, LanguageSheet, languageLabel, MenuGroup, MenuItem, Screen, ThemeToggle } from '../../components';
 
 export default function ProfileScreen({ navigation }) {
   const { colors, isDark, toggleTheme } = useTheme();
   const { t, loc, lang } = useI18n();
-  const { defaultIPA, ipas, unreadCount, logout } = useAppState();
+  const { defaultIPA, ipas, unreadCount, logout, user, linkedAccounts } = useAppState();
+  const accounts = linkedAccounts;
   const [langOpen, setLangOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
 
@@ -69,7 +69,7 @@ export default function ProfileScreen({ navigation }) {
       </MenuGroup>
 
       <MenuGroup>
-        <MenuItem icon="log-out-outline" title={t('profile.logout')} danger onPress={() => setLogoutOpen(true)} />
+        <MenuItem testID="logout-button" icon="log-out-outline" title={t('profile.logout')} danger onPress={() => setLogoutOpen(true)} />
       </MenuGroup>
 
       <Text className="text-center text-xs mt-5 text-faint">{t('profile.version', { v: '1.0.0' })}</Text>
@@ -85,7 +85,7 @@ export default function ProfileScreen({ navigation }) {
           <Text className="text-sm mt-1.5 text-center text-muted">{t('profile.logoutText')}</Text>
           <View className="flex-row gap-3 mt-[22px] self-stretch">
             <Button title={t('common.cancel')} variant="secondary" onPress={() => setLogoutOpen(false)} className="flex-1" />
-            <Button title={t('profile.logout')} onPress={() => { setLogoutOpen(false); logout(); }} className="flex-1" />
+            <Button testID="confirm-logout" title={t('profile.logout')} onPress={() => { setLogoutOpen(false); logout(); }} className="flex-1" />
           </View>
         </View>
       </BottomSheet>

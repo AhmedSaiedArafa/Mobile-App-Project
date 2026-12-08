@@ -3,33 +3,56 @@ import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme';
 import { useI18n } from '../../i18n';
-import { accounts } from '../../data/mock';
+import { useAppState } from '../../state/AppState';
 import { formatMoney, nowLabel, refNumber } from '../../utils/format';
+import * as transfersApi from '../../services/api/transfers';
+import { ApiError } from '../../services/api/client';
 import { Avatar, Button, Card, DetailRow, Divider, Header, PinSheet, Screen } from '../../components';
 
 export default function QuickReviewTransferScreen({ navigation, route }) {
   const { colors } = useTheme();
   const { t, loc, money, lang } = useI18n();
+  const { linkedAccounts, refreshAccounts } = useAppState();
   const p = route.params;
-  const account = accounts.find((a) => a.id === p.accountId) ?? accounts[0];
+  const account = linkedAccounts.find((a) => a.id === p.accountId) ?? linkedAccounts[0];
   const total = p.amount + p.fee;
 
   const [pinOpen, setPinOpen] = useState(false);
   const [processing, setProcessing] = useState(false);
 
-  const submit = (pin) => {
+  const submit = async (pin) => {
     setProcessing(true);
-    setTimeout(() => {
-      setProcessing(false);
+    try {
+      const res = await transfersApi.transfer({
+        fromAccountId: account.id,
+        amount: p.amount,
+        pin,
+        toIPA: p.recipient.ipa,
+      });
+      refreshAccounts().catch(() => {});
       setPinOpen(false);
       navigation.replace('QuickTransferResult', {
         ...p,
-        status: pin === '000000' ? 'failed' : 'success',
-        reference: refNumber(),
+        status: 'success',
+        transactionId: res?.id,
+        reference: res?.reference || refNumber(),
         date: nowLabel(lang),
         fromAccount: `${loc(account, 'name')} (${account.number})`,
       });
-    }, 1500);
+    } catch (e) {
+      setPinOpen(false);
+      navigation.replace('QuickTransferResult', {
+        ...p,
+        status: 'failed',
+        reference: refNumber(),
+        date: nowLabel(lang),
+        fromAccount: `${loc(account, 'name')} (${account.number})`,
+        errorCode: e instanceof ApiError ? e.code : undefined,
+        errorMessage: e.message,
+      });
+    } finally {
+      setProcessing(false);
+    }
   };
 
   return (

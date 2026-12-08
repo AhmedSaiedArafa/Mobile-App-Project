@@ -5,50 +5,45 @@ import { useTheme } from '../../theme';
 import { useI18n } from '../../i18n';
 import { useAppState } from '../../state/AppState';
 import { isValidEgMobile } from '../../utils/format';
+import * as authApi from '../../services/api/auth';
 import { Button, Header, PinPad, Screen, StepProgress, TextField } from '../../components';
 
 const STEPS = ['info', 'otp', 'pin', 'done'];
 const OTP_LENGTH = 6;
 const OTP_TIMEOUT = 60;
 
-// Screen
 export default function SignUpScreen({ navigation }) {
   const { colors } = useTheme();
   const { t } = useI18n();
   const { login } = useAppState();
   const [step, setStep] = useState(0);
 
-  // Step labels
   const stepLabels = [t('auth.steps.info'), t('auth.steps.verify'), t('auth.steps.pin'), t('auth.steps.done')];
 
-  // State — personal info
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [nationalId, setNationalId] = useState('');
   const [touched, setTouched] = useState({});
+  const [signupError, setSignupError] = useState(null);
+  const [signupBusy, setSignupBusy] = useState(false);
 
-  // State — OTP
   const [otp, setOtp] = useState('');
   const [otpError, setOtpError] = useState(null);
   const [countdown, setCountdown] = useState(OTP_TIMEOUT);
   const [otpBusy, setOtpBusy] = useState(false);
 
-  // State — PIN
   const [pin, setPin] = useState('');
   const [pinStep, setPinStep] = useState('create');
   const [firstPin, setFirstPin] = useState('');
   const [pinError, setPinError] = useState(null);
 
-  // State — done
   const scale = useRef(new Animated.Value(0.4)).current;
 
-  // Validation — info
   const nameValid = fullName.trim().split(' ').filter(Boolean).length >= 2;
   const phoneValid = isValidEgMobile(phone.replace(/\D/g, ''));
   const idValid = /^\d{14}$/.test(nationalId.replace(/\s/g, ''));
   const infoValid = nameValid && phoneValid && idValid;
 
-  // OTP countdown
   useEffect(() => {
     if (step !== 1) return;
     setCountdown(OTP_TIMEOUT);
@@ -56,7 +51,6 @@ export default function SignUpScreen({ navigation }) {
     return () => clearInterval(timer);
   }, [step]);
 
-  // Done animation
   useEffect(() => {
     if (step === 3) {
       Animated.spring(scale, { toValue: 1, friction: 5, tension: 80, useNativeDriver: true }).start();
@@ -65,36 +59,56 @@ export default function SignUpScreen({ navigation }) {
 
   const touch = (field) => setTouched((p) => ({ ...p, [field]: true }));
 
-  // Handlers
-  const submitInfo = () => {
+  const submitInfo = async () => {
     setTouched({ name: true, phone: true, id: true });
     if (!infoValid) return;
-    setStep(1);
+    setSignupBusy(true);
+    setSignupError(null);
+    try {
+      await authApi.signup({
+        fullName: fullName.trim(),
+        phone: phone.replace(/\D/g, ''),
+        nationalId: nationalId.replace(/\s/g, ''),
+      });
+      setStep(1);
+    } catch (e) {
+      if (e.code === 'CONFLICT') setSignupError(t('errors.phoneExists'));
+      else setSignupError(e.message || t('errors.generic'));
+    } finally {
+      setSignupBusy(false);
+    }
   };
 
-  const submitOtp = () => {
+  const submitOtp = async () => {
     setOtpError(null);
     setOtpBusy(true);
-    setTimeout(() => {
-      setOtpBusy(false);
-      if (otp === '000000') {
-        setOtpError(t('auth.otpInvalid'));
-        setOtp('');
-        return;
-      }
+    try {
+      await authApi.verifyOtp({ phone: phone.replace(/\D/g, ''), otp });
       setStep(2);
-    }, 800);
+    } catch (e) {
+      setOtpError(e.message || t('auth.otpInvalid'));
+      setOtp('');
+    } finally {
+      setOtpBusy(false);
+    }
   };
 
-  const resendOtp = () => {
+  const resendOtp = async () => {
     setCountdown(OTP_TIMEOUT);
     setOtp('');
     setOtpError(null);
+    try {
+      await authApi.signup({
+        fullName: fullName.trim(),
+        phone: phone.replace(/\D/g, ''),
+        nationalId: nationalId.replace(/\s/g, ''),
+      });
+    } catch { /* ignore resend errors */ }
   };
 
   const isWeak = (p) => /^(\d)\1{5}$/.test(p) || '0123456789'.includes(p) || '9876543210'.includes(p);
 
-  const onPinComplete = (value) => {
+  const onPinComplete = async (value) => {
     setPinError(null);
     if (pinStep === 'create') {
       if (isWeak(value)) {
@@ -111,7 +125,18 @@ export default function SignUpScreen({ navigation }) {
         setPin('');
         return;
       }
-      setStep(3);
+      try {
+        const data = await authApi.setPin({
+          phone: phone.replace(/\D/g, ''),
+          pin: value,
+          fullName: fullName.trim(),
+          nationalId: nationalId.replace(/\s/g, ''),
+        });
+        setStep(3);
+      } catch (e) {
+        setPinError(e.message || t('errors.generic'));
+        setPin('');
+      }
     }
   };
 
@@ -126,12 +151,11 @@ export default function SignUpScreen({ navigation }) {
     setStep(step - 1);
   };
 
-  // Render — Step 0: Personal info
   if (step === 0) {
     return (
       <Screen
         header={<Header title={t('auth.signUpTitle')} subtitle={t('auth.signUpSubtitle')} />}
-        footer={<Button title={t('common.continue')} onPress={submitInfo} disabled={!infoValid} />}
+        footer={<Button title={t('common.continue')} onPress={submitInfo} disabled={!infoValid} loading={signupBusy} />}
         scroll
         keyboardAvoiding
       >
@@ -170,15 +194,21 @@ export default function SignUpScreen({ navigation }) {
           error={touched.id && !idValid ? t('auth.nationalIdError') : null}
         />
 
-        <View className="flex-row items-center gap-2.5 p-3.5 rounded-2xl mt-2 bg-primary-soft">
-          <Ionicons name="shield-checkmark-outline" size={20} color={colors.primary} />
-          <Text className="flex-1 text-[12.5px] leading-[18px] text-ink">{t('auth.infoSecure')}</Text>
-        </View>
+        {signupError ? (
+          <View className="flex-row items-center gap-2.5 p-3.5 rounded-2xl mt-2 bg-danger-soft">
+            <Ionicons name="alert-circle" size={20} color={colors.danger} />
+            <Text className="flex-1 text-[12.5px] leading-[18px] text-danger">{signupError}</Text>
+          </View>
+        ) : (
+          <View className="flex-row items-center gap-2.5 p-3.5 rounded-2xl mt-2 bg-primary-soft">
+            <Ionicons name="shield-checkmark-outline" size={20} color={colors.primary} />
+            <Text className="flex-1 text-[12.5px] leading-[18px] text-ink">{t('auth.infoSecure')}</Text>
+          </View>
+        )}
       </Screen>
     );
   }
 
-  // Render — Step 1: OTP verification
   if (step === 1) {
     return (
       <Screen header={<Header title={t('auth.verifyTitle')} onBack={back} />} scroll={false}>
@@ -194,7 +224,6 @@ export default function SignUpScreen({ navigation }) {
           </Text>
         </View>
 
-        {/* OTP input */}
         <View className="flex-row justify-center gap-2.5 mt-6" style={{ direction: 'ltr' }}>
           {Array.from({ length: OTP_LENGTH }).map((_, i) => (
             <View
@@ -209,7 +238,6 @@ export default function SignUpScreen({ navigation }) {
         </View>
         {otpError ? <Text className="text-center text-xs mt-2 text-danger">{otpError}</Text> : null}
 
-        {/* Hidden input to capture keyboard */}
         <TextInput
           value={otp}
           onChangeText={(text) => {
@@ -245,7 +273,6 @@ export default function SignUpScreen({ navigation }) {
     );
   }
 
-  // Render — Step 2: Create PIN
   if (step === 2) {
     return (
       <Screen header={<Header title={t('auth.createPinTitle')} onBack={back} />} scroll={false}>
@@ -275,10 +302,9 @@ export default function SignUpScreen({ navigation }) {
     );
   }
 
-  // Render — Step 3: Success
   return (
     <Screen
-      footer={<Button title={t('auth.getStarted')} onPress={login} />}
+      footer={<Button title={t('auth.getStarted')} onPress={() => login()} />}
       scroll={false}
     >
       <View className="flex-1 items-center justify-center px-5">

@@ -1,0 +1,35 @@
+appId: host.exp.exponent
+---
+# Shared login subflow — enters phone + PIN and lands on the Home screen.
+# Expects: the app is on the Login screen.
+
+- tapOn:
+    id: "login-phone-input"
+- inputText: "01012345678"
+- tapOn:
+    id: "login-button"
+
+# Wait for PIN screen
+- extendedWaitUntil:
+    visible: "Enter your PIN"
+    timeout: 5000
+
+# Enter PIN digits 1-2-3-4-5-6
+- tapOn:
+    id: "pin-key-1"
+- tapOn:
+    id: "pin-key-2"
+- tapOn:
+    id: "pin-key-3"
+- tapOn:
+    id: "pin-key-4"
+- tapOn:
+    id: "pin-key-5"
+- tapOn:
+    id: "pin-key-6"
+
+# Wait for Home screen
+- extendedWaitUntil:
+    visible:
+      id: "home-balance"
+    timeout: 10000

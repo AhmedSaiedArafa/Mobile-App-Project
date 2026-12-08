@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme';
 import { useI18n } from '../../i18n';
 import { matches } from '../../utils/search';
-import { faqCategories, faqs } from '../../data/mock';
+import { faqCategories as mockCategories, faqs as mockFaqs } from '../../data/mock';
+import * as catalogApi from '../../services/api/catalog';
 import { Button, Card, Chip, Header, Screen, SearchBar } from '../../components';
 
 export default function FAQScreen({ navigation, route }) {
@@ -13,13 +14,26 @@ export default function FAQScreen({ navigation, route }) {
   const [query, setQuery] = useState(route.params?.query ?? '');
   const [category, setCategory] = useState(route.params?.category ?? 'All');
   const [openId, setOpenId] = useState(route.params?.openId ?? null);
+  const [faqs, setFaqs] = useState(mockFaqs);
+  const [faqCategories, setFaqCategories] = useState(mockCategories);
+
+  useEffect(() => {
+    catalogApi.getFAQs().then((data) => {
+      const items = Array.isArray(data) ? data : data.data || [];
+      if (items.length) {
+        setFaqs(items);
+        const cats = [...new Set(items.map((f) => f.category))];
+        if (cats.length) setFaqCategories(cats);
+      }
+    }).catch(() => {});
+  }, []);
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
     return faqs
       .filter((f) => category === 'All' || f.category === category)
       .filter((f) => !q || matches(f, 'q', q) || matches(f, 'a', q));
-  }, [query, category]);
+  }, [query, category, faqs]);
 
   return (
     <Screen header={<Header title={t('faq.title')} subtitle={t('faq.subtitle')} />}>

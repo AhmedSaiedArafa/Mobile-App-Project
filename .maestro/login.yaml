@@ -1,0 +1,17 @@
+appId: host.exp.exponent
+name: "Login — happy path"
+---
+# Launch Expo Go and open the app
+- stopApp
+- openLink: "exp://127.0.0.1:8081"
+- extendedWaitUntil:
+    visible: "SwiftFlow"
+    timeout: 15000
+
+# Run shared login
+- runFlow: subflows/login.yaml
+
+# Assertions — user is on the Home screen
+- assertVisible:
+    id: "home-balance"
+- assertVisible: "Send Money"
