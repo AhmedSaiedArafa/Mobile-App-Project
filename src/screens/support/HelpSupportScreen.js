@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme';
 import { useI18n } from '../../i18n';
-import { faqs, support } from '../../data/mock';
+import { faqs as mockFaqs, support } from '../../data/mock';
+import * as catalogApi from '../../services/api/catalog';
 import { BottomSheet, Button, Card, ChipGroup, Divider, Header, IconBadge, ListRow, Screen, SearchBar, SectionHeader, TextField } from '../../components';
 
 const ISSUE_TYPES = ['Transfer', 'Bill payment', 'Account', 'App problem', 'Other'];
@@ -14,6 +15,14 @@ export default function HelpSupportScreen({ navigation }) {
   const { t, loc } = useI18n();
   const [query, setQuery] = useState('');
   const [reportOpen, setReportOpen] = useState(false);
+  const [faqs, setFaqs] = useState(mockFaqs);
+
+  useEffect(() => {
+    catalogApi.getFAQs().then((data) => {
+      const items = Array.isArray(data) ? data : data.data || [];
+      if (items.length) setFaqs(items);
+    }).catch(() => {});
+  }, []);
 
   const contacts = [
     { key: 'call', icon: 'call', accent: 'green', title: t('help.call'), sub: support.phone, onPress: () => Linking.openURL(`tel:${support.phone}`) },
@@ -104,12 +113,16 @@ function ReportSheet({ visible, onClose }) {
     }, 300);
   };
 
-  const submit = () => {
+  const submit = async () => {
     setSending(true);
-    setTimeout(() => {
-      setSending(false);
+    try {
+      const res = await catalogApi.submitSupportTicket({ type, reference, details });
+      setTicket(res.ticket || `TK-${Date.now().toString().slice(-6)}`);
+    } catch {
       setTicket(`TK-${Date.now().toString().slice(-6)}`);
-    }, 1000);
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
