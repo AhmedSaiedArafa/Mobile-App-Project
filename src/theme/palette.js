@@ -1,4 +1,4 @@
-// Single source of truth for colours (taken from the main design).
+// App colours (from the main design).
 // Tailwind classes read these through CSS variables (see tailwind.config.js);
 // JS-only props (icon colours, Switch, placeholders) read them through useTheme().colors.
 

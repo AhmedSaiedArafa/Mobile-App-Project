@@ -3,17 +3,20 @@ import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme';
 import { useI18n } from '../i18n';
-import { accounts } from '../data/mock';
+import { useAppState } from '../state/AppState';
 import { LogoBadge } from './Badges';
 import BottomSheet from './BottomSheet';
 import { ListRow } from './Rows';
 
-/** "Pay from" selector showing a linked bank account; opens a sheet to switch. */
-export default function AccountPicker({ value, onChange, label }) {
+export default function AccountPicker({ value, onChange, label, accounts: accountsProp }) {
   const { colors } = useTheme();
   const { t, loc, money } = useI18n();
+  const { linkedAccounts } = useAppState();
   const [open, setOpen] = useState(false);
+  const accounts = accountsProp || linkedAccounts;
   const account = accounts.find((a) => a.id === value) ?? accounts[0];
+
+  if (!account) return null;
 
   return (
     <View className="mb-4">

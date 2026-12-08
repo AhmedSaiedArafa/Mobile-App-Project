@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useI18n } from '../../i18n';
-import { findCategory, providers } from '../../data/mock';
+import { findCategory, providers as mockProviders } from '../../data/mock';
+import * as catalogApi from '../../services/api/catalog';
 import { matches } from '../../utils/search';
 import { Card, Divider, Header, IconBadge, ListRow, LogoBadge, Screen, SearchBar, StepProgress } from '../../components';
 import { usePaymentSteps } from './BillCategoriesScreen';
@@ -12,6 +13,13 @@ export default function SelectServiceProviderScreen({ navigation, route }) {
   const category = findCategory(route.params.categoryId);
   const categoryName = loc(category, 'name');
   const [query, setQuery] = useState('');
+  const [providers, setProviders] = useState(mockProviders);
+
+  useEffect(() => {
+    catalogApi.getProviders().then((data) => {
+      if (data && typeof data === 'object' && !Array.isArray(data)) setProviders(data);
+    }).catch(() => {});
+  }, []);
 
   const list = useMemo(() => {
     const all = providers[category.id] || [];

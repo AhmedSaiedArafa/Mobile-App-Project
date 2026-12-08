@@ -40,6 +40,7 @@ export default function PinPad({ value, onChange, onComplete, error, disabled })
         {KEYS.map((k, i) => (
           <Pressable
             key={i}
+            testID={k ? `pin-key-${k}` : undefined}
             onPress={() => press(k)}
             disabled={!k || disabled}
             className={`w-1/3 h-[62px] items-center justify-center rounded-[18px] ${k ? 'active:bg-primary-soft' : ''}`}

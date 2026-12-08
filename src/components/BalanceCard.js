@@ -3,14 +3,14 @@ import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme';
 import { useI18n } from '../i18n';
-import { accounts, totalBalance } from '../data/mock';
+import { useAppState } from '../state/AppState';
 import { formatMoney } from '../utils/format';
 import { LogoBadge } from './Badges';
 
-/** Hero "Total Balance" card from the main design. */
 export default function BalanceCard({ onPress, onAccountsPress, compact }) {
   const { isDark } = useTheme();
   const { t, icons } = useI18n();
+  const { linkedAccounts, totalBalance } = useAppState();
   const [hidden, setHidden] = useState(false);
 
   return (
@@ -26,7 +26,7 @@ export default function BalanceCard({ onPress, onAccountsPress, compact }) {
                 <Ionicons name={hidden ? 'eye-off-outline' : 'eye-outline'} size={18} color="#FFFFFF" />
               </Pressable>
             </View>
-            <Text className="text-[32px] font-extrabold mt-2 tracking-wide text-white">
+            <Text testID="home-balance" className="text-[32px] font-extrabold mt-2 tracking-wide text-white">
               {hidden ? '••••••' : formatMoney(totalBalance)} <Text className="text-xl font-semibold">{t('common.egp')}</Text>
             </Text>
           </View>
@@ -36,9 +36,9 @@ export default function BalanceCard({ onPress, onAccountsPress, compact }) {
         {!compact ? (
           <Pressable onPress={onAccountsPress} className="flex-row items-center gap-2.5 mt-[18px] rounded-2xl px-3.5 py-2.5 bg-hero-inner">
             <Ionicons name="business-outline" size={22} color="#FFFFFF" />
-            <Text className="flex-1 text-[14.5px] font-medium text-white">{t('balance.linked', { count: accounts.length })}</Text>
+            <Text className="flex-1 text-[14.5px] font-medium text-white">{t('balance.linked', { count: linkedAccounts.length })}</Text>
             <View className="flex-row gap-2">
-              {accounts.map((a) => (
+              {linkedAccounts.map((a) => (
                 <LogoBadge key={a.id} label={a.logo} bg={a.logoBg} fg={a.logoFg} size={36} />
               ))}
             </View>

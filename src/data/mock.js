@@ -12,7 +12,7 @@ export const user = {
   verified: true,
 };
 
-// Placeholder support contacts - replace with the real ones from your backend/config.
+// Placeholder support contacts
 export const support = {
   phone: '19623',
   email: 'support@example.com',

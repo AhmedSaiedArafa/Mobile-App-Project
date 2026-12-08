@@ -3,18 +3,30 @@ import { Pressable, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme';
 import { useI18n } from '../../i18n';
-import { banks } from '../../data/mock';
+import { banks as mockBanks } from '../../data/mock';
 import { matches } from '../../utils/search';
+import * as catalogApi from '../../services/api/catalog';
 import { BottomSheet, Button, Card, ChipGroup, Header, ListRow, LogoBadge, Screen, SearchBar, TextField } from '../../components';
 import { ContactsLink, TransferAmountSection, goToTransferReview, useTransferForm } from './shared';
-
-const findBank = (name) => banks.find((b) => b.name === name || b.short === name);
 
 export default function TransferByBankAccountScreen({ navigation, route }) {
   const { colors } = useTheme();
   const { t, loc } = useI18n();
   const form = useTransferForm();
+  const [banks, setBanks] = useState(mockBanks);
   const [bank, setBank] = useState(null);
+
+  useEffect(() => {
+    catalogApi.getBanks().then((data) => {
+      const list = (Array.isArray(data) ? data : data.data || []).map((b) => ({
+        id: b.id, name: b.name, nameAr: b.name_ar || b.nameAr || b.name,
+        short: b.short || b.code || '', color: b.color || '#333',
+      }));
+      if (list.length) setBanks(list);
+    }).catch(() => {});
+  }, []);
+
+  const findBank = (name) => banks.find((b) => b.name === name || b.short === name);
   const [bankOpen, setBankOpen] = useState(false);
   const [bankQuery, setBankQuery] = useState('');
   const [type, setType] = useState('account');
@@ -58,6 +70,8 @@ export default function TransferByBankAccountScreen({ navigation, route }) {
         { label: t('transfer.bankLabel'), value: loc(bank, 'name') },
         { label: numberLabel, value: clean },
       ],
+      toBankAccount: clean,
+      toBeneficiaryName: beneficiary.trim(),
     });
 
   return (

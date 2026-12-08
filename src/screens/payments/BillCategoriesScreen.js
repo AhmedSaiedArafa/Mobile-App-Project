@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Text } from 'react-native';
 import { useI18n } from '../../i18n';
-import { billCategories, providers } from '../../data/mock';
+import { billCategories as mockCategories, providers as mockProviders } from '../../data/mock';
+import * as catalogApi from '../../services/api/catalog';
 import { matches } from '../../utils/search';
 import { Card, Header, IconBadge, ListRow, Screen, SearchBar, SectionHeader, StepProgress } from '../../components';
 import CategoryGrid from './CategoryGrid';
@@ -15,16 +16,27 @@ export default function BillCategoriesScreen({ navigation }) {
   const { t, loc } = useI18n();
   const steps = usePaymentSteps();
   const [query, setQuery] = useState('');
+  const [billCategories, setBillCategories] = useState(mockCategories);
+  const [providers, setProviders] = useState(mockProviders);
+
+  useEffect(() => {
+    catalogApi.getBillCategories().then((data) => {
+      const cats = Array.isArray(data) ? data : data.data || [];
+      if (cats.length) setBillCategories(cats);
+    }).catch(() => {});
+    catalogApi.getProviders().then((data) => {
+      if (data && typeof data === 'object' && !Array.isArray(data)) setProviders(data);
+    }).catch(() => {});
+  }, []);
 
   const q = query.trim().toLowerCase();
-  const categories = useMemo(() => (q ? billCategories.filter((c) => matches(c, 'name', q)) : billCategories), [q]);
-  // Searching also matches billers directly so the user can skip a step.
+  const categories = useMemo(() => (q ? billCategories.filter((c) => matches(c, 'name', q)) : billCategories), [q, billCategories]);
   const providerMatches = useMemo(() => {
     if (!q) return [];
     return billCategories.flatMap((c) =>
       (providers[c.id] || []).filter((p) => matches(p, 'name', q)).map((p) => ({ category: c, provider: p }))
     );
-  }, [q]);
+  }, [q, billCategories, providers]);
 
   return (
     <Screen header={<Header title={t('payments.billsTitle')} subtitle={t('payments.chooseCategory')} />}>

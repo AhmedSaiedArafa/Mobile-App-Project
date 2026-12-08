@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme';
 import { useI18n } from '../../i18n';
-import { accounts } from '../../data/mock';
+import { useAppState } from '../../state/AppState';
 import { formatMoney, transferFee } from '../../utils/format';
 import { AccountPicker, AmountInput, Avatar, ChipGroup, TextField } from '../../components';
 
@@ -13,7 +13,9 @@ const DAILY_LIMIT = 70000;
 /** State shared by every transfer form: source account, amount, purpose and note. */
 export function useTransferForm() {
   const { t } = useI18n();
-  const [accountId, setAccountId] = useState(accounts[0].id);
+  const { linkedAccounts } = useAppState();
+  const accounts = linkedAccounts;
+  const [accountId, setAccountId] = useState(accounts[0]?.id);
   const [amount, setAmount] = useState('');
   const [purpose, setPurpose] = useState('Family');
   const [note, setNote] = useState('');
@@ -43,12 +45,17 @@ export function useRecipientLookup(key, valid, resolve) {
       setState({ loading: false, match: null, notFound: false });
       return undefined;
     }
+    let cancelled = false;
     setState({ loading: true, match: null, notFound: false });
-    const timer = setTimeout(() => {
-      const match = resolve(key);
-      setState({ loading: false, match, notFound: !match });
+    const timer = setTimeout(async () => {
+      try {
+        const match = await resolve(key);
+        if (!cancelled) setState({ loading: false, match, notFound: !match });
+      } catch {
+        if (!cancelled) setState({ loading: false, match: null, notFound: true });
+      }
     }, 700);
-    return () => clearTimeout(timer);
+    return () => { cancelled = true; clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, valid]);
 
@@ -86,7 +93,7 @@ export function TransferAmountSection({ form }) {
 }
 
 /** Builds the review params. `t` is the translator from useI18n(). */
-export function goToTransferReview(navigation, form, t, { name, accent, via, rows }) {
+export function goToTransferReview(navigation, form, t, { name, accent, via, rows, toIPA, toMobile, toBankAccount, toBeneficiaryName }) {
   navigation.navigate('ReviewPayment', {
     kind: 'transfer',
     title: name,
@@ -95,6 +102,12 @@ export function goToTransferReview(navigation, form, t, { name, accent, via, row
     amount: form.value,
     fee: form.fee,
     accountId: form.accountId,
+    toIPA: toIPA || undefined,
+    toMobile: toMobile || undefined,
+    toBankAccount: toBankAccount || undefined,
+    toBeneficiaryName: toBeneficiaryName || undefined,
+    purpose: form.purpose,
+    note: form.note,
     rows: [
       { id: 'to', label: t('common.to'), value: name },
       ...rows,

@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Alert, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme';
 import { useI18n } from '../../i18n';
-import { accounts, findCategory, findProvider, savedBillers, user } from '../../data/mock';
+import { findCategory, findProvider } from '../../data/mock';
+import { useAppState } from '../../state/AppState';
 import { billFee, isValidEgMobile } from '../../utils/format';
+import * as billsApi from '../../services/api/bills';
+import { addBillReminder, endOfMonthReminderDate, parseDueDate } from '../../services/calendar';
 import {
   AccountPicker,
   AmountInput,
@@ -23,7 +26,9 @@ import { usePaymentSteps } from './BillCategoriesScreen';
 
 export default function EnterPaymentDetailsScreen({ navigation, route }) {
   const { colors } = useTheme();
-  const { t, loc, money } = useI18n();
+  const { t, loc, money, lang } = useI18n();
+  const [reminding, setReminding] = useState(false);
+  const { linkedAccounts, user } = useAppState();
   const steps = usePaymentSteps();
   const category = findCategory(route.params.categoryId);
   const provider = findProvider(category.id, route.params.providerId);
@@ -31,11 +36,12 @@ export default function EnterPaymentDetailsScreen({ navigation, route }) {
   const fieldLabel = loc(field, 'label');
   const categoryName = loc(category, 'name');
   const providerName = loc(provider, 'name');
+  const accounts = linkedAccounts;
 
   const [service, setService] = useState(provider.services?.[0]);
   const [reference, setReference] = useState(route.params.reference ?? '');
   const [amount, setAmount] = useState('');
-  const [accountId, setAccountId] = useState(accounts[0].id);
+  const [accountId, setAccountId] = useState(accounts[0]?.id);
   const [saveBiller, setSaveBiller] = useState(false);
   const [bill, setBill] = useState(null);
   const [inquiring, setInquiring] = useState(false);
@@ -43,7 +49,7 @@ export default function EnterPaymentDetailsScreen({ navigation, route }) {
 
   // Postpaid mobile bills are looked up like any other inquiry-based bill.
   const isInquiry = category.mode === 'inquiry' || service === 'Postpaid Bill';
-  const account = accounts.find((a) => a.id === accountId);
+  const account = accounts.find((a) => a.id === accountId) ?? accounts[0] ?? {};
   const ref = reference.replace(/\s/g, '');
   const serviceName = service ? t(`services.${service}`) : null;
 
@@ -65,25 +71,62 @@ export default function EnterPaymentDetailsScreen({ navigation, route }) {
   const insufficient = payAmount + fee > account.balance;
   const canContinue = referenceValid && payAmount > 0 && !insufficient;
 
-  const inquire = () => {
+  const inquire = async () => {
     setTouched(true);
     if (!referenceValid) return;
     setInquiring(true);
     setBill(null);
-    // Simulated biller inquiry
-    setTimeout(() => {
-      const saved = savedBillers.find((b) => b.reference === ref && b.providerId === provider.id);
+    try {
+      const data = await billsApi.inquire({
+        categoryId: category.id,
+        providerId: provider.id,
+        reference: ref,
+      });
+      setBill({
+        customer: data.customer || user.fullName,
+        customerAr: data.customerAr || data.customer_ar || user.fullNameAr,
+        period: data.period || '',
+        periodAr: data.periodAr || data.period_ar || '',
+        dueDate: data.dueDate || data.due_date || '',
+        dueDateAr: data.dueDateAr || data.due_date_ar || '',
+        due: data.due || 0,
+      });
+    } catch {
       setBill({
         customer: user.fullName,
         customerAr: user.fullNameAr,
-        period: 'October 2026',
-        periodAr: 'أكتوبر 2026',
-        dueDate: 'Nov 05, 2026',
-        dueDateAr: '5 نوفمبر 2026',
-        due: saved?.due ?? Math.round(150 + Math.random() * 900),
+        period: '', periodAr: '',
+        dueDate: '', dueDateAr: '',
+        due: Math.round(150 + Math.random() * 900),
       });
+    } finally {
       setInquiring(false);
-    }, 1100);
+    }
+  };
+
+  // Add the bill's due date to the phone calendar
+  const remindBill = async () => {
+    if (!bill || reminding) return;
+    setReminding(true);
+    try {
+      const dueDate = parseDueDate(bill.dueDate) || endOfMonthReminderDate();
+      const res = await addBillReminder({
+        title: t('payments.reminderBillTitle', { biller: providerName, amount: money(bill.due) }),
+        amount: bill.due,
+        notes: `${fieldLabel}: ${ref}`,
+        dueDate,
+      });
+      if (res.ok) {
+        const date = dueDate.toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long' });
+        Alert.alert(t('payments.remind'), t('payments.reminderAdded', { date }));
+      } else {
+        Alert.alert(t('payments.remind'), t(res.reason === 'denied' ? 'payments.reminderDenied' : 'payments.reminderNoCalendar'));
+      }
+    } catch (e) {
+      Alert.alert('Error', e?.message || t('errors.generic'));
+    } finally {
+      setReminding(false);
+    }
   };
 
   const onContinue = () => {
@@ -107,6 +150,10 @@ export default function EnterPaymentDetailsScreen({ navigation, route }) {
       amount: payAmount,
       fee,
       accountId,
+      categoryId: category.id,
+      providerId: provider.id,
+      billReference: ref,
+      service: service || undefined,
       rows,
       saveBiller,
     });
@@ -174,6 +221,14 @@ export default function EnterPaymentDetailsScreen({ navigation, route }) {
             <DetailRow label={t('payments.billingPeriod')} value={loc(bill, 'period')} />
             <Divider />
             <DetailRow label={t('payments.amountDue')} value={money(bill.due)} strong />
+            <Button
+              title={t('payments.remind')}
+              icon="calendar-outline"
+              variant="secondary"
+              onPress={remindBill}
+              loading={reminding}
+              className="mt-3"
+            />
           </Card>
         ) : (
           <Button

@@ -3,8 +3,8 @@ import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme';
 import { useI18n } from '../../i18n';
-import { recipients } from '../../data/mock';
 import { isValidEgMobile } from '../../utils/format';
+import * as transfersApi from '../../services/api/transfers';
 import { Button, Header, Screen, TextField } from '../../components';
 import {
   ContactsLink,
@@ -15,9 +15,15 @@ import {
   useTransferForm,
 } from './shared';
 
-// Numbers starting with 0155 are treated as "not registered" to demo the error state.
-const resolveMobile = (mobile) =>
-  recipients.find((r) => r.mobile === mobile) ?? (mobile.startsWith('0155') ? null : { unknown: true, accent: 'green' });
+async function resolveMobile(mobile) {
+  try {
+    const data = await transfersApi.resolveMobile(mobile);
+    if (data) return { name: data.name, nameAr: data.nameAr || data.name_ar, ipa: data.ipa, accent: data.accent || 'green' };
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 export default function TransferByMobileScreen({ navigation, route }) {
   const { colors } = useTheme();
@@ -33,7 +39,7 @@ export default function TransferByMobileScreen({ navigation, route }) {
   const digits = mobile.replace(/\D/g, '');
   const valid = isValidEgMobile(digits);
   const lookup = useRecipientLookup(digits, valid, resolveMobile);
-  const matchName = lookup.match ? (lookup.match.unknown ? t('transfer.unknownUser') : loc(lookup.match, 'name')) : null;
+  const matchName = lookup.match ? loc(lookup.match, 'name') : null;
 
   const onContinue = () =>
     goToTransferReview(navigation, form, t, {
@@ -41,6 +47,7 @@ export default function TransferByMobileScreen({ navigation, route }) {
       accent: lookup.match.accent,
       via: t('transfer.mobile'),
       rows: [{ label: t('transfer.mobile'), value: `+20 ${digits.slice(1)}` }],
+      toMobile: digits,
     });
 
   return (

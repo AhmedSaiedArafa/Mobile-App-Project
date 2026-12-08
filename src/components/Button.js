@@ -10,13 +10,14 @@ const VARIANTS = {
 };
 
 /** variant: 'primary' (filled), 'secondary' (soft tint), 'ghost' (text only) */
-export default function Button({ title, onPress, variant = 'primary', icon, disabled, loading, className = '' }) {
+export default function Button({ title, onPress, variant = 'primary', icon, disabled, loading, className = '', testID }) {
   const { colors } = useTheme();
   const v = VARIANTS[variant];
   const fg = variant === 'primary' ? '#FFFFFF' : colors.onSoft;
 
   return (
     <Pressable
+      testID={testID}
       onPress={onPress}
       disabled={disabled || loading}
       className={`h-14 rounded-2xl items-center justify-center ${v.box} ${disabled ? 'opacity-[0.45]' : 'active:opacity-[0.85]'} ${className}`}

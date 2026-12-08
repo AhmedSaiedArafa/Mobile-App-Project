@@ -1,11 +1,12 @@
-import React from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme';
 import { useI18n } from '../../i18n';
 import { useAppState } from '../../state/AppState';
-import { recentTransactions, recipients } from '../../data/mock';
-import { ActionTile, Avatar, BalanceCard, Card, Header, Screen, SectionHeader, ThemeToggle, TransactionRow } from '../../components';
+import * as recipientsApi from '../../services/api/recipients';
+import * as transactionsApi from '../../services/api/transactions';
+import { ActionTile, Avatar, BalanceCard, Button, Card, Header, ListRow, Screen, SectionHeader, ThemeToggle, TransactionRow } from '../../components';
 
 const METHODS = [
   { key: 'ipa', icon: 'at', accent: 'purple', title: 'transfer.ipa', description: 'transfer.ipaDesc', route: 'TransferByIPA' },
@@ -18,8 +19,37 @@ export default function TransferScreen({ navigation }) {
   const { colors } = useTheme();
   const { t, loc } = useI18n();
   const { isFavorite } = useAppState();
-  const favorites = recipients.filter((r) => isFavorite(r.id));
-  const transfers = recentTransactions.filter((tx) => tx.accent !== 'blue');
+  const [recipients, setRecipients] = useState(null);
+  const [recipientsError, setRecipientsError] = useState(false);
+  const [recentTransactions, setRecentTransactions] = useState(null);
+  const [txError, setTxError] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  const loadData = async () => {
+    setLoading(true);
+    setRecipientsError(false);
+    setTxError(false);
+    try {
+      const data = await recipientsApi.getRecipients();
+      const list = (Array.isArray(data) ? data : data.data || []).map(mapRecipient);
+      setRecipients(list);
+    } catch {
+      setRecipientsError(true);
+    }
+    try {
+      const res = await transactionsApi.getTransactions({ limit: 4, type: 'sent' });
+      const list = (res.data || res || []).map(mapTxRow);
+      setRecentTransactions(list);
+    } catch {
+      setTxError(true);
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => { loadData(); }, []);
+
+  const favorites = (recipients || []).filter((r) => isFavorite(r.id));
+  const transfers = recentTransactions || [];
 
   return (
     <Screen header={<Header title={t('transfer.title')} subtitle={t('transfer.subtitle')} right={<ThemeToggle size={40} />} />}>
@@ -39,6 +69,19 @@ export default function TransferScreen({ navigation }) {
           />
         ))}
       </View>
+
+      <Card padded={false} className="px-3 mt-1">
+        <ListRow
+          left={
+            <View className="w-11 h-11 rounded-2xl items-center justify-center bg-primary-soft">
+              <Ionicons name="swap-horizontal" size={22} color={colors.primary} />
+            </View>
+          }
+          title={t('transfer.own')}
+          subtitle={t('transfer.ownDesc')}
+          onPress={() => navigation.navigate('TransferBetweenAccounts')}
+        />
+      </Card>
 
       <SectionHeader title={t('common.favorites')} onAction={() => navigation.navigate('SelectRecipient')} className="mt-2.5" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-4 pr-5">
@@ -63,11 +106,38 @@ export default function TransferScreen({ navigation }) {
       </ScrollView>
 
       <SectionHeader title={t('transfer.recent')} onAction={() => {}} />
-      <Card padded={false} className="px-4">
-        {transfers.map((tx, i) => (
-          <TransactionRow key={tx.id} item={tx} last={i === transfers.length - 1} />
-        ))}
-      </Card>
+      {loading && !recentTransactions ? (
+        <ActivityIndicator size="small" color={colors.primary} style={{ marginVertical: 16 }} />
+      ) : txError && !recentTransactions ? (
+        <View className="items-center py-4">
+          <Text className="text-sm text-muted mb-2">{t('common.loadError')}</Text>
+          <Button title={t('common.tryAgain')} variant="secondary" onPress={loadData} />
+        </View>
+      ) : transfers.length ? (
+        <Card padded={false} className="px-4">
+          {transfers.map((tx, i) => (
+            <TransactionRow key={tx.id} item={tx} last={i === transfers.length - 1} />
+          ))}
+        </Card>
+      ) : (
+        <Text className="text-center py-4 text-sm text-muted">{t('common.noData')}</Text>
+      )}
     </Screen>
   );
+}
+
+function mapRecipient(r) {
+  return {
+    id: r.id, name: r.name || r.full_name || '', nameAr: r.name_ar || r.nameAr || '',
+    ipa: r.ipa || r.address || '', mobile: r.mobile || r.phone || '',
+    bank: r.bank_code || r.bank || '', favorite: r.favorite ?? false, accent: r.accent || 'purple',
+  };
+}
+
+function mapTxRow(t) {
+  return {
+    id: t.id, title: t.title || '', titleAr: t.title_ar || t.titleAr || '',
+    meta: t.subtitle || t.meta || '', metaAr: t.subtitle_ar || t.metaAr || '',
+    amount: parseFloat(t.amount) || 0, icon: 'paper-plane', accent: 'purple',
+  };
 }

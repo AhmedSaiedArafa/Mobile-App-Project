@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme';
 import { useI18n } from '../../i18n';
 import { formatMoney } from '../../utils/format';
-import { Button, Card, DetailRow, Divider, Screen } from '../../components';
+import { Button, Card, DetailRow, Divider, SaveReceiptButton, Screen } from '../../components';
 
 export default function PaymentResultScreen({ navigation, route }) {
   const { colors } = useTheme();
@@ -84,6 +84,8 @@ export default function PaymentResultScreen({ navigation, route }) {
         <DetailRow label={t('common.fees')} value={p.fee ? money(p.fee) : t('common.free')} />
         <DetailRow label={t('common.total')} value={money(p.amount + p.fee)} strong />
       </Card>
+
+      {ok ? <SaveReceiptButton transactionId={p.transactionId} /> : null}
 
       {ok && p.saveBiller ? (
         <View className="flex-row items-center gap-2.5 p-3.5 rounded-2xl mt-3.5 bg-success-soft">

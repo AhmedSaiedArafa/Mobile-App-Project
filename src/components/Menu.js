@@ -35,13 +35,14 @@ export function MenuGroup({ title, children, className = 'mt-[22px]' }) {
  * Pass `value` for a text on the right, `toggle` + `onToggle` for a switch,
  * or `onPress` for a chevron row. `danger` paints it red (e.g. Log out).
  */
-export function MenuItem({ icon, accent = 'purple', title, subtitle, value, onPress, toggle, onToggle, badge, danger }) {
+export function MenuItem({ icon, accent = 'purple', title, subtitle, value, onPress, toggle, onToggle, badge, danger, testID }) {
   const { colors } = useTheme();
   const { icons } = useI18n();
   const isSwitch = typeof toggle === 'boolean';
 
   return (
     <Pressable
+      testID={testID}
       onPress={isSwitch ? () => onToggle(!toggle) : onPress}
       disabled={!onPress && !isSwitch}
       className="flex-row items-center gap-3.5 py-[13px] active:opacity-70"

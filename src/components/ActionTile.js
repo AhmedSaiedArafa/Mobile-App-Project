@@ -13,13 +13,13 @@ const TILE_BG = { purple: 'bg-tile-purple', green: 'bg-tile-green', blue: 'bg-ti
  * 'square' (default): soft tinted square with label below (4 per row).
  * 'card': wide card with title + description (2 per row).
  */
-export default function ActionTile({ icon, accent, title, description, onPress, variant = 'square' }) {
+export default function ActionTile({ icon, accent, title, description, onPress, variant = 'square', testID }) {
   const { colors, isDark } = useTheme();
   const { icons } = useI18n();
 
   if (variant === 'square') {
     return (
-      <Pressable onPress={onPress} className="w-1/4 items-center px-1 active:opacity-75">
+      <Pressable testID={testID} onPress={onPress} className="w-1/4 items-center px-1 active:opacity-75">
         <View className={`w-20 h-20 rounded-[22px] items-center justify-center ${TILE_BG[accent]}`}>
           <IconBadge icon={icon} accent={accent} size={46} round iconSize={24} />
         </View>

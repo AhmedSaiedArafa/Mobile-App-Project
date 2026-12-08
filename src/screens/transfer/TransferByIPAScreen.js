@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { useTheme } from '../../theme';
 import { useI18n } from '../../i18n';
-import { recipients } from '../../data/mock';
 import { isValidIPA } from '../../utils/format';
+import * as ipasApi from '../../services/api/ipas';
 import { Button, Header, Screen, TextField } from '../../components';
 import {
   ContactsLink,
@@ -17,18 +17,14 @@ import {
 const SUFFIX = '@swiftflow';
 const toUsername = (ipa) => ipa.replace(/@swiftflow$/i, '');
 
-// Unknown but well-formed addresses resolve to a name derived from the handle (demo data).
-function resolveIPA(ipa) {
-  const known = recipients.find((r) => r.ipa === ipa);
-  if (known) return known;
-  const handle = toUsername(ipa);
-  if (handle.startsWith('unknown')) return null;
-  const name = handle
-    .split(/[._-]/)
-    .filter(Boolean)
-    .map((p) => p[0].toUpperCase() + p.slice(1))
-    .join(' ');
-  return { name, accent: 'blue' };
+async function resolveIPA(ipa) {
+  try {
+    const data = await ipasApi.resolveAddress(ipa);
+    if (data) return { name: data.name, nameAr: data.nameAr || data.name_ar, accent: data.accent || 'blue' };
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 export default function TransferByIPAScreen({ navigation, route }) {
@@ -52,14 +48,16 @@ export default function TransferByIPAScreen({ navigation, route }) {
       accent: lookup.match.accent,
       via: t('transfer.ipa'),
       rows: [{ label: 'IPA', value: ipa }],
+      toIPA: ipa,
     });
 
   return (
     <Screen
       header={<Header title={t('transfer.ipaTitle')} subtitle={t('transfer.ipaSubtitle')} />}
-      footer={<Button title={t('common.continue')} onPress={onContinue} disabled={!lookup.match || !form.valid} />}
+      footer={<Button testID="transfer-continue" title={t('common.continue')} onPress={onContinue} disabled={!lookup.match || !form.valid} />}
     >
       <TextField
+        testID="ipa-input"
         label={t('transfer.ipa')}
         placeholder={t('transfer.ipaPh')}
         value={username}

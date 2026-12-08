@@ -3,6 +3,7 @@ export { default as Header, CircleButton } from './Header';
 export { default as Card, SectionHeader, Divider } from './Card';
 export { IconBadge, LogoBadge, Avatar, StatusPill } from './Badges';
 export { default as Button } from './Button';
+export { default as SaveReceiptButton } from './SaveReceiptButton';
 export { default as TextField, SearchBar } from './TextField';
 export { ListRow, TransactionRow, DetailRow } from './Rows';
 export { default as BottomSheet } from './BottomSheet';

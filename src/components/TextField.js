@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme';
 import { useI18n } from '../i18n';
 
-export default function TextField({ label, icon, error, helper, right, className = 'mb-4', inputClassName = '', onFocus, onBlur, ...inputProps }) {
+export default function TextField({ label, icon, error, helper, right, className = 'mb-4', inputClassName = '', testID, onFocus, onBlur, ...inputProps }) {
   const { colors } = useTheme();
   const { isRTL } = useI18n();
   const [focused, setFocused] = useState(false);
@@ -16,6 +16,7 @@ export default function TextField({ label, icon, error, helper, right, className
       <View className={`flex-row items-center gap-2.5 min-h-[54px] rounded-2xl border-[1.2px] px-3.5 bg-field ${borderClass}`}>
         {icon ? <Ionicons name={icon} size={20} color={focused ? colors.primary : colors.textFaint} /> : null}
         <TextInput
+          testID={testID}
           placeholderTextColor={colors.textFaint}
           selectionColor={colors.primary}
           onFocus={(e) => {
