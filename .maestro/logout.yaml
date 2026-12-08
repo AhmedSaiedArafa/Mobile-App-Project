@@ -1,0 +1,37 @@
+appId: host.exp.exponent
+name: "Logout"
+---
+# Launch and log in
+- stopApp
+- openLink: "exp://127.0.0.1:8081"
+- extendedWaitUntil:
+    visible: "SwiftFlow"
+    timeout: 15000
+- runFlow: subflows/login.yaml
+
+# Navigate to Profile
+- tapOn:
+    text: "Profile"
+- extendedWaitUntil:
+    visible:
+      id: "logout-button"
+    timeout: 5000
+
+# Tap logout
+- tapOn:
+    id: "logout-button"
+
+# Confirm in the bottom sheet
+- extendedWaitUntil:
+    visible:
+      id: "confirm-logout"
+    timeout: 3000
+- tapOn:
+    id: "confirm-logout"
+
+# Should return to Login screen
+- extendedWaitUntil:
+    visible: "SwiftFlow"
+    timeout: 5000
+- assertVisible:
+    id: "login-phone-input"
