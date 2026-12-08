@@ -1,0 +1,41 @@
+appId: host.exp.exponent
+name: "Login — wrong PIN"
+---
+# Launch Expo Go
+- stopApp
+- openLink: "exp://127.0.0.1:8081"
+- extendedWaitUntil:
+    visible: "SwiftFlow"
+    timeout: 15000
+
+# Enter valid phone
+- tapOn:
+    id: "login-phone-input"
+- inputText: "01012345678"
+- tapOn:
+    id: "login-button"
+
+# Wait for PIN screen
+- extendedWaitUntil:
+    visible: "Enter your PIN"
+    timeout: 5000
+
+# Enter wrong PIN
+- tapOn:
+    id: "pin-key-9"
+- tapOn:
+    id: "pin-key-9"
+- tapOn:
+    id: "pin-key-9"
+- tapOn:
+    id: "pin-key-9"
+- tapOn:
+    id: "pin-key-9"
+- tapOn:
+    id: "pin-key-9"
+
+# Should show error message about incorrect PIN
+- extendedWaitUntil:
+    visible: "Incorrect PIN"
+    timeout: 5000
+- assertVisible: "Incorrect PIN"

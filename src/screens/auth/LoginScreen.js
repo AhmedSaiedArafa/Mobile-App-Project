@@ -5,6 +5,8 @@ import { useTheme } from '../../theme';
 import { useI18n } from '../../i18n';
 import { useAppState } from '../../state/AppState';
 import { isValidEgMobile } from '../../utils/format';
+import * as authApi from '../../services/api/auth';
+import { ApiError } from '../../services/api/client';
 import { Button, LanguageSheet, PinPad, Screen, TextField } from '../../components';
 
 const isValidEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
@@ -34,18 +36,32 @@ export default function LoginScreen({ navigation }) {
     setError(null);
   };
 
-  const onPinComplete = (value) => {
+  const onPinComplete = async (value) => {
     setError(null);
     setBusy(true);
-    setTimeout(() => {
-      setBusy(false);
-      if (value === '000000') {
-        setError(t('auth.wrongPin'));
-        setPin('');
-        return;
+    try {
+      const payload = { pin: value };
+      if (mode === 'phone') payload.phone = trimmedPhone;
+      else payload.email = trimmedEmail;
+      const data = await authApi.login(payload);
+      await login(data);
+    } catch (e) {
+      if (e instanceof ApiError || e.code) {
+        if (e.code === 'WRONG_PIN') {
+          const left = e.attemptsLeft != null ? ` (${e.attemptsLeft} ${t('errors.attemptsLeft')})` : '';
+          setError(t('errors.wrongPin') + left);
+        } else if (e.code === 'PIN_LOCKED') {
+          setError(t('errors.pinLocked', { minutes: e.minutesRemaining || 30 }));
+        } else {
+          setError(e.message || t('errors.generic'));
+        }
+      } else {
+        setError(t('errors.network'));
       }
-      login();
-    }, 1000);
+      setPin('');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const backToId = () => {
@@ -85,6 +101,7 @@ export default function LoginScreen({ navigation }) {
 
           {mode === 'phone' ? (
             <TextField
+              testID="login-phone-input"
               label={t('auth.phone')}
               placeholder="01X XXXX XXXX"
               value={phone}
@@ -111,7 +128,7 @@ export default function LoginScreen({ navigation }) {
             {mode === 'phone' ? t('auth.phoneHint') : t('auth.emailHint')}
           </Text>
 
-          <Button title={t('auth.login')} onPress={onContinue} disabled={!idValid} />
+          <Button testID="login-button" title={t('auth.login')} onPress={onContinue} disabled={!idValid} />
 
           <View className="flex-row items-center justify-center mt-6 gap-1">
             <Text className="text-sm text-muted">{t('auth.noAccount')}</Text>

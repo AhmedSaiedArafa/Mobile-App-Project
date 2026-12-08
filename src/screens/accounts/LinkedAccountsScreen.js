@@ -28,16 +28,17 @@ function AccountRow({ account, onPress, loc, colors, money }) {
 export default function LinkedAccountsScreen({ navigation }) {
   const { colors } = useTheme();
   const { t, loc, money } = useI18n();
-  const { linkedAccounts } = useAppState();
+  const { linkedAccounts, refreshAccounts } = useAppState();
   const [refreshing, setRefreshing] = useState(false);
   const [showBalance, setShowBalance] = useState(true);
   const [selectedIdx, setSelectedIdx] = useState(0);
 
   const selected = linkedAccounts[selectedIdx] ?? linkedAccounts[0];
 
-  const onRefresh = () => {
+  const onRefresh = async () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 800);
+    try { await refreshAccounts(); } catch {}
+    setRefreshing(false);
   };
 
   return (

@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme';
 import { useI18n } from '../../i18n';
 import { useAppState } from '../../state/AppState';
-import { banks as bankList, accountTypes } from '../../data/mock';
+import { banks as mockBanks, accountTypes } from '../../data/mock';
+import * as catalogApi from '../../services/api/catalog';
 import { Button, Card, ChipGroup, Header, Screen, TextField } from '../../components';
 
 // Screen
@@ -13,6 +14,7 @@ export default function AddBankAccountScreen({ navigation }) {
   const { t, loc } = useI18n();
   const { addLinkedAccount, accountExists } = useAppState();
 
+  const [bankList, setBankList] = useState(mockBanks);
   const [bank, setBank] = useState('');
   const [holder, setHolder] = useState('');
   const [number, setNumber] = useState('');
@@ -20,7 +22,16 @@ export default function AddBankAccountScreen({ navigation }) {
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
 
-  // Helpers
+  useEffect(() => {
+    catalogApi.getBanks().then((data) => {
+      const list = (Array.isArray(data) ? data : data.data || []).map((b) => ({
+        id: b.id, name: b.name, nameAr: b.name_ar || b.nameAr || b.name,
+        short: b.short || b.code || '', color: b.color || '#333',
+      }));
+      if (list.length) setBankList(list);
+    }).catch(() => {});
+  }, []);
+
   const clearError = (field) => setErrors((prev) => ({ ...prev, [field]: '' }));
 
   const bankOptions = bankList.map((b) => ({ label: loc(b, 'name'), value: b.id }));
@@ -38,25 +49,26 @@ export default function AddBankAccountScreen({ navigation }) {
   };
 
   // Submit
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!validate()) return;
     setLoading(true);
     const bankObj = bankList.find((b) => b.id === bank);
     const bankName = bankObj ? loc(bankObj, 'name') : bank;
-    setTimeout(() => {
-      addLinkedAccount({
-        bank: bankName,
-        name: `${bankName} ${type}`,
-        holder: holder.trim(),
-        fullNumber: number,
-        type,
-        balance: 0,
+    try {
+      await addLinkedAccount({
+        bankId: bank,
+        holderName: holder.trim(),
+        accountNumber: number,
+        accountType: type,
       });
-      setLoading(false);
       Alert.alert(t('accounts.addedAlert'), t('accounts.addedMsg', { bank: bankName }), [
         { text: t('common.done'), onPress: () => navigation.goBack() },
       ]);
-    }, 1200);
+    } catch (e) {
+      Alert.alert('Error', e.message || t('errors.generic'));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
